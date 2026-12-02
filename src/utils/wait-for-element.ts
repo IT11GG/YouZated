@@ -8,23 +8,45 @@ export const waitForElement = <T extends Element>(
     retryInterval: 100,
   },
 ): Promise<T> => {
+  const element = document.querySelector<T>(selector);
+  if (element) return Promise.resolve(element);
+
   return new Promise<T>((resolve) => {
     let retryCount = 0;
     const maxRetry = options.maxRetry ?? -1;
     const retryInterval = options.retryInterval ?? 100;
-    const interval = setInterval(() => {
-      if (maxRetry > 0 && retryCount >= maxRetry) {
-        clearInterval(interval);
-        return;
-      }
-      const elem = document.querySelector<T>(selector);
-      if (!elem) {
-        retryCount++;
-        return;
-      }
+    let retryTimeout: ReturnType<typeof setTimeout> | undefined;
+    let maxRetryTimeout: ReturnType<typeof setTimeout> | undefined;
 
-      clearInterval(interval);
-      resolve(elem);
-    }, retryInterval /* ms */);
+    const observer = new MutationObserver(() => {
+      if (retryTimeout) return;
+
+      retryTimeout = setTimeout(() => {
+        retryTimeout = undefined;
+        retryCount++;
+
+        const element = document.querySelector<T>(selector);
+        if (element) {
+          observer.disconnect();
+          if (maxRetryTimeout) clearTimeout(maxRetryTimeout);
+          resolve(element);
+        } else if (maxRetry > 0 && retryCount >= maxRetry) {
+          observer.disconnect();
+          if (maxRetryTimeout) clearTimeout(maxRetryTimeout);
+        }
+      }, retryInterval);
+    });
+
+    observer.observe(document, { childList: true, subtree: true });
+
+    if (maxRetry > 0) {
+      maxRetryTimeout = setTimeout(
+        () => {
+          observer.disconnect();
+          if (retryTimeout) clearTimeout(retryTimeout);
+        },
+        (maxRetry + 1) * retryInterval,
+      );
+    }
   });
 };

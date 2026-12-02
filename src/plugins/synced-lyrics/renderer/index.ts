@@ -17,12 +17,29 @@ export let netFetch: (
   init?: RequestInit,
 ) => Promise<[number, string, Record<string, string>]>;
 
+let isLyricsTabSelected = false;
+let updateTimestampInterval: ReturnType<typeof setInterval> | undefined;
+
+const updateTimestamp = () =>
+  setCurrentTime((_ytAPI?.getCurrentTime() ?? 0) * 1000);
+
+const updateTimestampPolling = () => {
+  if (isLyricsTabSelected && !document.hidden) {
+    if (!updateTimestampInterval) {
+      updateTimestamp();
+      updateTimestampInterval = setInterval(updateTimestamp, 100);
+    }
+  } else if (updateTimestampInterval) {
+    clearInterval(updateTimestampInterval);
+    updateTimestampInterval = undefined;
+  }
+};
+
 export const renderer = createRenderer<
   {
     observerCallback: MutationCallback;
     observer?: MutationObserver;
     videoDataChange: () => Promise<void>;
-    updateTimestampInterval?: NodeJS.Timeout | string | number;
   },
   SyncedLyricsPluginConfig
 >({
@@ -39,6 +56,8 @@ export const renderer = createRenderer<
           header.removeAttribute('disabled');
           break;
         case 'aria-selected':
+          isLyricsTabSelected = header.ariaSelected === 'true';
+          updateTimestampPolling();
           tabStates[header.ariaSelected ?? 'false']();
           break;
       }
@@ -53,13 +72,6 @@ export const renderer = createRenderer<
     await this.videoDataChange();
   },
   async videoDataChange() {
-    if (!this.updateTimestampInterval) {
-      this.updateTimestampInterval = setInterval(
-        () => setCurrentTime((_ytAPI?.getCurrentTime() ?? 0) * 1000),
-        100,
-      );
-    }
-
     // prettier-ignore
     this.observer ??= new MutationObserver(this.observerCallback);
     this.observer.disconnect();
@@ -73,12 +85,16 @@ export const renderer = createRenderer<
 
     this.observer.observe(header, { attributes: true });
     header.removeAttribute('disabled');
+
+    isLyricsTabSelected = header.ariaSelected === 'true';
+    updateTimestampPolling();
   },
 
   async start(ctx: RendererContext<SyncedLyricsPluginConfig>) {
     netFetch = ctx.ipc.invoke.bind(ctx.ipc, 'synced-lyrics:fetch');
 
     setConfig(await ctx.getConfig());
+    document.addEventListener('visibilitychange', updateTimestampPolling);
 
     ctx.ipc.on('peard:update-song-info', (info: SongInfo) => {
       fetchLyrics(info);
@@ -86,6 +102,10 @@ export const renderer = createRenderer<
   },
 
   stop() {
+    document.removeEventListener('visibilitychange', updateTimestampPolling);
+    isLyricsTabSelected = false;
+    updateTimestampPolling();
+    _ytAPI = null;
     disposeReactiveRoot();
   },
 });

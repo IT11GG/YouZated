@@ -146,11 +146,51 @@ export const injectCpuTamerByAnimationFrame = ((__CONTEXT__) => {
 
     /** @type {Function|null} */
     let afInterupter = null;
+    let mInterupter = null;
+    let interupterTimeout = null;
+
+    const checkInterupter = () => {
+      interupterTimeout = null;
+      if (mInterupter === afInterupter) {
+        if (mInterupter !== null) {
+          const resolve = mInterupter;
+          afInterupter = mInterupter = null;
+          resolve();
+        }
+      } else {
+        mInterupter = afInterupter;
+        if (mInterupter !== null) {
+          interupterTimeout = setTimeout(checkInterupter, 125);
+        }
+      }
+    };
+
+    const registerInterupter = (resolve) => {
+      const wrappedResolve = () => {
+        if (afInterupter === wrappedResolve) afInterupter = null;
+        if (mInterupter === wrappedResolve) mInterupter = null;
+        if (
+          afInterupter === null &&
+          mInterupter === null &&
+          interupterTimeout !== null
+        ) {
+          clearTimeout(interupterTimeout);
+          interupterTimeout = null;
+        }
+        resolve();
+      };
+
+      afInterupter = wrappedResolve;
+      if (interupterTimeout === null) {
+        interupterTimeout = setTimeout(checkInterupter, 125);
+      }
+      return wrappedResolve;
+    };
 
     const getRAFHelper = () => {
       const asc = document.createElement('a-f');
       if (!('onanimationiteration' in asc)) {
-        return (resolve) => requestAnimationFrame(afInterupter = resolve);
+        return (resolve) => requestAnimationFrame(registerInterupter(resolve));
       }
       asc.id = 'a-f';
       let qr = null;
@@ -190,7 +230,7 @@ export const injectCpuTamerByAnimationFrame = ((__CONTEXT__) => {
         (document.head || document.documentElement).appendChild(style);
       }
       document.documentElement.insertBefore(asc, document.documentElement.firstChild);
-      return (resolve) => (qr = afInterupter = resolve);
+      return (resolve) => (qr = registerInterupter(resolve));
     };
 
     /** @type {(resolve: () => void)}  */
@@ -273,14 +313,6 @@ export const injectCpuTamerByAnimationFrame = ((__CONTEXT__) => {
 
     })();
 
-    let mInterupter = null;
-    setInterval(() => {
-      if (mInterupter === afInterupter) {
-        if (mInterupter !== null) afInterupter = mInterupter = (mInterupter(), null);
-      } else {
-        mInterupter = afInterupter;
-      }
-    }, 125);
   });
 
 });

@@ -1,6 +1,10 @@
 <div align="center">
 
-# :pear: Pear Desktop
+# YouZated
+
+YouZated is a local performance-focused fork of [Pear Desktop](https://github.com/pear-devs/pear-desktop), the open-source YouTube Music desktop client. It keeps Pear Desktop's features and plugin system while performance changes are measured against a real playback baseline.
+
+Upstream source and license notices are preserved below.
 
 [![GitHub release](https://img.shields.io/github/release/pear-devs/pear-desktop.svg?style=for-the-badge)](https://github.com/pear-devs/pear-desktop/releases/)
 [![GitHub license](https://img.shields.io/github/license/pear-devs/pear-desktop.svg?style=for-the-badge)](https://github.com/pear-devs/pear-desktop/blob/master/license)
