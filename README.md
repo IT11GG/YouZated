@@ -168,7 +168,7 @@ import { createPlugin } from '@/utils';
 
 export default createPlugin({
   name: 'Plugin Label',
-  restartNeeded: true, // if value is true, pear-desktop will show a restart dialog
+  restartNeeded: true, // if value is true, YouZated will show a restart dialog
   config: {
     enabled: false,
   }, // your custom config
