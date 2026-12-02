@@ -195,12 +195,18 @@ export const injectCpuTamerByAnimationFrame = ((__CONTEXT__) => {
       asc.id = 'a-f';
       let qr = null;
       asc.onanimationiteration = function () {
-        if (qr !== null) qr = (qr(), null);
-      }
-      if (!document.getElementById('afscript')) {
-        const style = document.createElement('style');
-        style.id = 'afscript';
-        style.textContent = `
+        if (document.hidden && qr !== null) qr();
+      };
+      let style = null;
+      let ownsStyle = false;
+      const startBackgroundFallback = () => {
+        if (asc.isConnected) return;
+        style = document.getElementById('afscript');
+        if (!style) {
+          style = document.createElement('style');
+          style.id = 'afscript';
+          ownsStyle = true;
+          style.textContent = `
           @keyFrames aF1 {
             0% {
               order: 0;
@@ -224,13 +230,49 @@ export const injectCpuTamerByAnimationFrame = ((__CONTEXT__) => {
             height: 0px !important;
             contain: strict !important;
             pointer-events: none !important;
-            animation: 1ms steps(2, jump-none) 0ms infinite alternate forwards running aF1 !important;
+            animation: 125ms steps(2, jump-none) 0ms infinite alternate forwards running aF1 !important;
           }
-        `;
-        (document.head || document.documentElement).appendChild(style);
-      }
-      document.documentElement.insertBefore(asc, document.documentElement.firstChild);
-      return (resolve) => (qr = registerInterupter(resolve));
+          `;
+          (document.head || document.documentElement).appendChild(style);
+          style = document.getElementById('afscript');
+        }
+        document.documentElement.insertBefore(asc, document.documentElement.firstChild);
+      };
+      const stopBackgroundFallback = () => {
+        asc.remove();
+        if (ownsStyle) style?.remove();
+        style = null;
+        ownsStyle = false;
+      };
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          if (qr !== null) startBackgroundFallback();
+        } else {
+          stopBackgroundFallback();
+          const resolve = qr;
+          if (resolve !== null) {
+            requestAnimationFrame(() => {
+              if (qr === resolve) resolve();
+            });
+          }
+        }
+      });
+      return (resolve) => {
+        let wrappedResolve;
+        const deliver = () => {
+          if (qr !== wrappedResolve) return;
+          qr = null;
+          if (document.hidden) stopBackgroundFallback();
+          resolve();
+        };
+        wrappedResolve = registerInterupter(deliver);
+        qr = wrappedResolve;
+        if (document.hidden) {
+          startBackgroundFallback();
+        } else {
+          requestAnimationFrame(wrappedResolve);
+        }
+      };
     };
 
     /** @type {(resolve: () => void)}  */
