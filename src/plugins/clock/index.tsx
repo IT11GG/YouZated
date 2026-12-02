@@ -51,9 +51,11 @@ export default createPlugin({
     displaySeconds: defaultConfig.displaySeconds,
     hour12: defaultConfig.hour12,
 
-    interval: null as NodeJS.Timeout | null,
+    interval: null as ReturnType<typeof setTimeout> | null,
     clockContainer: document.createElement('div'),
     updateTime: null as unknown as () => void,
+    scheduleUpdate: null as unknown as () => void,
+    visibilityChangeHandler: null as (() => void) | null,
 
     async start({ getConfig }) {
       const config = await getConfig();
@@ -78,8 +80,26 @@ export default createPlugin({
       };
       this.updateTime = updateTime;
 
+      const scheduleUpdate = () => {
+        if (this.interval) clearTimeout(this.interval);
+        this.interval = null;
+
+        if (document.hidden) return;
+
+        updateTime();
+        const delay = this.displaySeconds
+          ? 1000
+          : 60_000 - (Date.now() % 60_000);
+        this.interval = setTimeout(scheduleUpdate, delay);
+      };
+      this.scheduleUpdate = scheduleUpdate;
+
+      const visibilityChangeHandler = () => scheduleUpdate();
+      this.visibilityChangeHandler = visibilityChangeHandler;
+      document.addEventListener('visibilitychange', visibilityChangeHandler);
+
       onMount(() => {
-        this.interval = setInterval(updateTime, 1000);
+        scheduleUpdate();
       });
 
       render(
@@ -96,13 +116,21 @@ export default createPlugin({
     onConfigChange(newConfig) {
       this.displaySeconds = newConfig.displaySeconds;
       this.hour12 = newConfig.hour12;
-      this.updateTime();
+      this.scheduleUpdate();
     },
     stop() {
       this.clockContainer.remove();
       this.clockContainer.replaceChildren();
       if (this.interval) {
-        clearInterval(this.interval);
+        clearTimeout(this.interval);
+        this.interval = null;
+      }
+      if (this.visibilityChangeHandler) {
+        document.removeEventListener(
+          'visibilitychange',
+          this.visibilityChangeHandler,
+        );
+        this.visibilityChangeHandler = null;
       }
     },
   },
