@@ -42,16 +42,21 @@ export default function (
     name: 'ytm-plugin-loader',
     load: {
       filter: {
-        id: /(?:\/plugins\/[^/]+\/index\.(?:js|ts|jsx|tsx)|\/plugins\/[^/]+\.(?:js|ts|jsx|tsx))$/,
+        id: /(?:\/plugins\/[^/]+\/index\.(?:js|ts|jsx|tsx)|\/plugins\/[^/]+\.(?:js|ts|jsx|tsx))(?:\?plugin-stub)?$/,
       },
       handler(id) {
-        const fileContent = readFileSync(id, 'utf8');
+        const pluginStubOnly = id.endsWith('?plugin-stub');
+        const fileId = pluginStubOnly
+          ? id.slice(0, -'?plugin-stub'.length)
+          : id;
+        const fileContent = readFileSync(fileId, 'utf8');
+        const sourceName = `_pf-${mode}-${basename(dirname(fileId))}${
+          pluginStubOnly ? '-stub' : ''
+        }-${basename(fileId)}`;
         // Create or update source file in the global project instance
-        const src = globalProject.createSourceFile(
-          '_pf' + basename(id),
-          fileContent,
-          { overwrite: true },
-        );
+        const src = globalProject.createSourceFile(sourceName, fileContent, {
+          overwrite: true,
+        });
 
         let objExpr: ObjectLiteralExpression | undefined;
 
@@ -153,6 +158,8 @@ export default function (
           if (name) stubMap.set(name, prop);
         }
 
+        if (mode === 'renderer') stubMap.get('stylesheets')?.remove();
+
         const stubContexts =
           mode === 'backend'
             ? contexts.filter((ctx) => ctx !== 'menu')
@@ -162,6 +169,19 @@ export default function (
             stubMap.get(ctx)?.remove();
           }
         }
+
+        src.addVariableStatement({
+          isExported: true,
+          declarationKind: VariableDeclarationKind.Const,
+          declarations: [
+            {
+              name: 'pluginHasRenderer',
+              initializer: String(propMap.has('renderer')),
+            },
+          ],
+        });
+
+        if (pluginStubOnly) defaultExportAssignment?.remove();
 
         return {
           code: src.getText(),

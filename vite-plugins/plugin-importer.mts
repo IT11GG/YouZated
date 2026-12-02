@@ -59,6 +59,17 @@ export const pluginVirtualModuleGenerator = (
           writer.writeLine(
             `const ${kebabToCamel(name)}PluginStub = async () => (await ${kebabToCamel(name)}PluginImport()).pluginStub;`,
           );
+        } else if (mode === 'renderer') {
+          // Keep metadata eager, but evaluate plugin implementations only when enabled.
+          writer.writeLine(
+            `import { pluginStub as ${kebabToCamel(name)}PluginStubImport, pluginHasRenderer as ${kebabToCamel(name)}PluginHasRenderer } from "${absolutePath}?plugin-stub";`,
+          );
+          writer.writeLine(
+            `const ${kebabToCamel(name)}Plugin = () => import('${absolutePath}').then((plugin) => plugin.default);`,
+          );
+          writer.writeLine(
+            `const ${kebabToCamel(name)}PluginStub = () => Promise.resolve(${kebabToCamel(name)}PluginStubImport);`,
+          );
         } else {
           // static import (preload does not support dynamic import)
           writer.writeLine(
@@ -82,30 +93,41 @@ export const pluginVirtualModuleGenerator = (
       writer.blankLine();
 
       // Context-specific exports
-      writer.writeLine(`let ${mode}PluginsCache = null;`);
-      writer.writeLine(`export const ${mode}Plugins = async () => {`);
-      writer.writeLine(
-        `  if (${mode}PluginsCache) return await ${mode}PluginsCache;`,
-      );
-      writer.writeLine(
-        '  const { promise, resolve } = Promise.withResolvers();',
-      );
-      writer.writeLine('  ' + `${mode}PluginsCache = promise;`);
-      writer.writeLine('  const pluginEntries = await Promise.all([');
-      for (const { name } of plugins) {
-        const checkMode = mode === 'main' ? 'backend' : mode;
-        // HACK: To avoid situation like importing renderer plugins in main
+      if (mode === 'renderer') {
+        writer.writeLine('export const rendererPluginImporters = {');
+        for (const { name } of plugins) {
+          writer.writeLine(
+            `  "${name}": ${kebabToCamel(name)}PluginHasRenderer ? ${kebabToCamel(name)}Plugin : undefined,`,
+          );
+        }
+        writer.writeLine('};');
+        writer.blankLine();
+      } else {
+        writer.writeLine(`let ${mode}PluginsCache = null;`);
+        writer.writeLine(`export const ${mode}Plugins = async () => {`);
         writer.writeLine(
-          `    ${kebabToCamel(name)}Plugin().then((plg) => plg['${checkMode}'] ? ["${name}", plg] : null),`,
+          `  if (${mode}PluginsCache) return await ${mode}PluginsCache;`,
         );
+        writer.writeLine(
+          '  const { promise, resolve } = Promise.withResolvers();',
+        );
+        writer.writeLine('  ' + `${mode}PluginsCache = promise;`);
+        writer.writeLine('  const pluginEntries = await Promise.all([');
+        for (const { name } of plugins) {
+          const checkMode = mode === 'main' ? 'backend' : mode;
+          // HACK: To avoid situation like importing renderer plugins in main
+          writer.writeLine(
+            `    ${kebabToCamel(name)}Plugin().then((plg) => plg['${checkMode}'] ? ["${name}", plg] : null),`,
+          );
+        }
+        writer.writeLine('  ]);');
+        writer.writeLine(
+          '  resolve(pluginEntries.filter((entry) => entry && supportsPlatform(entry[1])).reduce((acc, [name, plg]) => { acc[name] = plg; return acc; }, {}));',
+        );
+        writer.writeLine(`  return await ${mode}PluginsCache;`);
+        writer.writeLine('};');
+        writer.blankLine();
       }
-      writer.writeLine('  ]);');
-      writer.writeLine(
-        '  resolve(pluginEntries.filter((entry) => entry && supportsPlatform(entry[1])).reduce((acc, [name, plg]) => { acc[name] = plg; return acc; }, {}));',
-      );
-      writer.writeLine(`  return await ${mode}PluginsCache;`);
-      writer.writeLine('};');
-      writer.blankLine();
 
       // All plugins export (stub only) // Omit<Plugin, 'backend' | 'preload' | 'renderer'>
       writer.writeLine('let allPluginsCache = null;');

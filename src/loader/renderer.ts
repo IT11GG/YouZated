@@ -1,5 +1,5 @@
 import { deepmerge } from 'deepmerge-ts';
-import { rendererPlugins } from 'virtual:plugins';
+import { allPlugins, rendererPluginImporters } from 'virtual:plugins';
 
 import { t } from '@/i18n';
 import { LoggerPrefix, startPlugin, stopPlugin } from '@/utils';
@@ -40,13 +40,13 @@ export const createContext = <Config extends PluginConfig>(
 });
 
 export const forceUnloadRendererPlugin = async (id: string) => {
+  const plugin = loadedPluginMap[id];
+  if (!plugin) return;
+
   unregisterStyleMap[id]?.forEach((unregister) => unregister());
 
   delete unregisterStyleMap[id];
   delete loadedPluginMap[id];
-
-  const plugin = (await rendererPlugins())[id];
-  if (!plugin) return;
 
   const hasStopped = await stopPlugin(id, plugin, {
     ctx: 'renderer',
@@ -69,7 +69,10 @@ export const forceUnloadRendererPlugin = async (id: string) => {
 };
 
 export const forceLoadRendererPlugin = async (id: string) => {
-  const plugin = (await rendererPlugins())[id];
+  const importPlugin = rendererPluginImporters[id];
+  if (!importPlugin) return;
+
+  const plugin = await importPlugin();
   if (!plugin) return;
 
   const hasEvaled = await startPlugin(id, plugin, {
@@ -115,7 +118,7 @@ export const forceLoadRendererPlugin = async (id: string) => {
 export const loadAllRendererPlugins = async () => {
   const pluginConfigs = window.mainConfig.plugins.getPlugins();
 
-  for (const [pluginId, pluginDef] of Object.entries(await rendererPlugins())) {
+  for (const [pluginId, pluginDef] of Object.entries(await allPlugins())) {
     const config = deepmerge(pluginDef.config, pluginConfigs[pluginId] ?? {});
 
     if (config.enabled) {
