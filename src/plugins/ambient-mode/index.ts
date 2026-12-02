@@ -36,7 +36,7 @@ export default createPlugin({
 
     unregister: null as (() => void) | null,
     update: null as (() => void) | null,
-    interval: null as NodeJS.Timeout | null,
+    observer: null as MutationObserver | null,
     lastMediaType: null as 'video' | 'image' | null,
     lastVideoSource: null as string | null,
     lastImageSource: null as string | null,
@@ -128,7 +128,8 @@ export default createPlugin({
             if (lastImageData) {
               const frameOffset =
                 (1 / this.buffer) * (1000 / this.interpolationTime);
-              context.globalAlpha = 1 - (frameOffset * 2); // because of alpha value must be < 1
+              const fadedAlpha = frameOffset * 2;
+              context.globalAlpha = 1 - fadedAlpha; // because of alpha value must be < 1
               context.putImageData(lastImageData, 0, 0);
               context.globalAlpha = frameOffset;
             }
@@ -210,7 +211,6 @@ export default createPlugin({
         return isVideo;
       };
 
-      const playerPage = document.querySelector<HTMLElement>('#player-page');
       const ytmusicAppLayout = document.querySelector<HTMLElement>('#layout');
 
       const injectBlurElement = (force?: boolean): boolean | void => {
@@ -238,22 +238,25 @@ export default createPlugin({
         }
       };
 
-      /* needed for switching between different views (e.g. miniplayer) */
-      const observer = new MutationObserver((mutationsList) => {
-        for (const mutation of mutationsList) {
-          if (mutation.type === 'attributes') {
-            injectBlurElement(true);
-            break;
-          }
-        }
-      });
+      /* React to player visibility and media changes without a polling timer. */
+      this.observer = new MutationObserver(() => injectBlurElement(true));
+      if (ytmusicAppLayout)
+        this.observer.observe(ytmusicAppLayout, {
+          attributes: true,
+          attributeFilter: ['player-page-open'],
+        });
+      if (image)
+        this.observer.observe(image, {
+          attributes: true,
+          attributeFilter: ['src'],
+        });
+      if (video)
+        this.observer.observe(video, {
+          attributes: true,
+          attributeFilter: ['src'],
+        });
 
-      if (playerPage) {
-        observer.observe(playerPage, { attributes: true });
-
-        /* fallback ticker for when the observer isn't triggered */
-        this.interval = setInterval(injectBlurElement, 1000);
-      }
+      injectBlurElement();
     },
     onConfigChange(newConfig) {
       this.interpolationTime = newConfig.interpolationTime;
@@ -269,7 +272,8 @@ export default createPlugin({
     stop() {
       this.update = null;
       this.unregister?.();
-      if (this.interval) clearInterval(this.interval);
+      this.observer?.disconnect();
+      this.observer = null;
     },
   },
 });
