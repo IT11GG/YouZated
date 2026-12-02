@@ -175,6 +175,17 @@ export default function (
           declarationKind: VariableDeclarationKind.Const,
           declarations: [
             {
+              name: 'pluginHasBackend',
+              initializer: String(propMap.has('backend')),
+            },
+          ],
+        });
+
+        src.addVariableStatement({
+          isExported: true,
+          declarationKind: VariableDeclarationKind.Const,
+          declarations: [
+            {
               name: 'pluginHasRenderer',
               initializer: String(propMap.has('renderer')),
             },

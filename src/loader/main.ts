@@ -1,6 +1,6 @@
 import { deepmerge } from 'deepmerge-ts';
 import { type BrowserWindow, ipcMain } from 'electron';
-import { allPlugins, mainPlugins } from 'virtual:plugins';
+import { allPlugins, mainPluginImporters } from 'virtual:plugins';
 
 import * as config from '@/config';
 import { t } from '@/i18n';
@@ -98,7 +98,10 @@ export const forceLoadMainPlugin = async (
   id: string,
   win: BrowserWindow,
 ): Promise<void> => {
-  const plugin = (await mainPlugins())[id];
+  const importPlugin = mainPluginImporters[id];
+  if (!importPlugin) return;
+
+  const plugin = await importPlugin();
   if (!plugin) return;
 
   try {
@@ -135,7 +138,9 @@ export const loadAllMainPlugins = async (win: BrowserWindow) => {
   const pluginConfigs = config.plugins.getPlugins();
   const queue: Promise<void>[] = [];
 
-  for (const [plugin, pluginDef] of Object.entries(await mainPlugins())) {
+  for (const [plugin, pluginDef] of Object.entries(await allPlugins())) {
+    if (!mainPluginImporters[plugin]) continue;
+
     const config = deepmerge(pluginDef.config, pluginConfigs[plugin] ?? {});
     if (config.enabled) {
       queue.push(forceLoadMainPlugin(plugin, win));
