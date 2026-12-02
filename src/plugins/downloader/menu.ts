@@ -5,8 +5,7 @@ import { dialog } from 'electron';
 import { t } from '@/i18n';
 import promptOptions from '@/providers/prompt-options';
 
-import { type DownloaderPluginConfig, defaultConfig } from './index';
-import { downloadPlaylist } from './main';
+import { defaultConfig, type DownloaderPluginConfig } from './config';
 import { getFolder } from './main/utils';
 import { DefaultPresetList } from './types';
 
@@ -179,7 +178,10 @@ export const onMenu = async ({
 
     {
       label: t('plugins.downloader.menu.download-playlist'),
-      click: () => downloadPlaylist(),
+      async click() {
+        const { downloadPlaylist } = await import('./main');
+        await downloadPlaylist();
+      },
     },
     {
       label: t('plugins.downloader.menu.choose-download-folder'),

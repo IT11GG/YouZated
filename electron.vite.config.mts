@@ -118,8 +118,9 @@ export default defineConfig(({ mode }) => {
     build: {
       lib: {
         entry: 'src/index.html',
-        formats: ['iife'],
-        name: 'renderer',
+        // Keep the initial renderer module small; disabled plugin modules are
+        // fetched only when their lazy importers are invoked.
+        formats: ['es'],
       },
       outDir: 'dist/renderer',
       rolldownOptions: {
