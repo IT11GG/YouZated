@@ -130,14 +130,9 @@ if (is.linux()) {
   }
 
   // Overrides WM_CLASS for X11 to correspond to icon filename
-  app.setName(
-    'com.github.youzated.client',
-  );
+  app.setName('com.github.youzated.client');
   // for wayland
-  app.commandLine.appendSwitch(
-    'class',
-    'com.github.youzated.client',
-  );
+  app.commandLine.appendSwitch('class', 'com.github.youzated.client');
 }
 
 if (disableHardwareAcceleration) {
@@ -187,9 +182,7 @@ function onClosed() {
   mainWindow = null;
 }
 
-ipcMain.handle('peard:get-main-plugin-names', async () =>
-  mainPluginNames(),
-);
+ipcMain.handle('peard:get-main-plugin-names', async () => mainPluginNames());
 
 const initHook = async (win: BrowserWindow) => {
   const allPluginStubs = await allPlugins();
@@ -398,15 +391,19 @@ async function createMainWindow() {
       : 1;
     const scaledWidth = Math.floor(windowSize.width * scaleFactor);
     const scaledHeight = Math.floor(windowSize.height * scaleFactor);
+    const halfWidth = scaledWidth / 2;
+    const halfHeight = scaledHeight / 2;
 
     const scaledX = windowX;
     const scaledY = windowY;
+    const windowCenterX = scaledX + halfWidth;
+    const windowCenterY = scaledY + halfHeight;
 
     if (
-      scaledX + (scaledWidth / 2) < display.bounds.x - 8 || // Left
-      scaledX + (scaledWidth / 2) > display.bounds.x + display.bounds.width || // Right
+      windowCenterX < display.bounds.x - 8 || // Left
+      windowCenterX > display.bounds.x + display.bounds.width || // Right
       scaledY < display.bounds.y - 8 || // Top
-      scaledY + (scaledHeight / 2) > display.bounds.y + display.bounds.height // Bottom
+      windowCenterY > display.bounds.y + display.bounds.height // Bottom
     ) {
       // Window is offscreen
       if (is.dev()) {
@@ -641,13 +638,13 @@ app.on('activate', async () => {
 });
 
 const getDefaultLocale = (locale: string) =>
-  availableLanguages.includes(locale as (typeof availableLanguages)[number])
-    ? locale
-    : null;
+  availableLanguages.find(
+    (availableLanguage) => availableLanguage === locale,
+  ) ?? null;
 
 app.whenReady().then(async () => {
   if (!config.get('options.language')) {
-    const locale = await getDefaultLocale(app.getLocale());
+    const locale = getDefaultLocale(app.getLocale());
     if (locale) {
       config.set('options.language', locale);
     }
@@ -675,8 +672,7 @@ app.whenReady().then(async () => {
 
   // Register appID on windows
   if (is.windows()) {
-    const appID =
-      'com.github.youzated.client';
+    const appID = 'com.github.youzated.client';
     app.setAppUserModelId(appID);
     const appLocation = process.execPath;
     const appData = app.getPath('appData');
@@ -819,8 +815,7 @@ app.whenReady().then(async () => {
       clearTimeout(updateTimeout);
     }, 2000);
     electronUpdater.autoUpdater.on('update-available', () => {
-      const downloadLink =
-        'https://github.com/IT11GG/YouZated/releases/latest';
+      const downloadLink = 'https://github.com/IT11GG/YouZated/releases/latest';
       const dialogOptions: Electron.MessageBoxOptions = {
         type: 'info',
         buttons: [

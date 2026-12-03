@@ -19,7 +19,7 @@ export const i18nImporter = () => {
     const nameWithExt = basename(path);
     const name = nameWithExt.replace(extname(nameWithExt), '');
     const resource = JSON.parse(readFileSync(path, 'utf8')) as {
-      language?: { name?: string; 'local-name'?: string };
+      language?: { 'name'?: string; 'local-name'?: string };
     };
 
     return {
