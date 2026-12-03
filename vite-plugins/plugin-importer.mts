@@ -71,12 +71,12 @@ export const pluginVirtualModuleGenerator = (
             `const ${kebabToCamel(name)}PluginStub = () => Promise.resolve(${kebabToCamel(name)}PluginStubImport);`,
           );
         } else {
-          // static import (preload does not support dynamic import)
+          // Keep metadata eager, but load preload implementations only when enabled.
           writer.writeLine(
-            `import ${kebabToCamel(name)}PluginImport, { pluginStub as ${kebabToCamel(name)}PluginStubImport } from "${absolutePath}";`,
+            `import { pluginStub as ${kebabToCamel(name)}PluginStubImport, pluginHasPreload as ${kebabToCamel(name)}PluginHasPreload } from "${absolutePath}?plugin-stub";`,
           );
           writer.writeLine(
-            `const ${kebabToCamel(name)}Plugin = () => Promise.resolve(${kebabToCamel(name)}PluginImport);`,
+            `const ${kebabToCamel(name)}Plugin = () => import('${absolutePath}').then((plugin) => plugin.default);`,
           );
           writer.writeLine(
             `const ${kebabToCamel(name)}PluginStub = () => Promise.resolve(${kebabToCamel(name)}PluginStubImport);`,
@@ -112,27 +112,12 @@ export const pluginVirtualModuleGenerator = (
         writer.writeLine('};');
         writer.blankLine();
       } else {
-        writer.writeLine(`let ${mode}PluginsCache = null;`);
-        writer.writeLine(`export const ${mode}Plugins = async () => {`);
-        writer.writeLine(
-          `  if (${mode}PluginsCache) return await ${mode}PluginsCache;`,
-        );
-        writer.writeLine(
-          '  const { promise, resolve } = Promise.withResolvers();',
-        );
-        writer.writeLine('  ' + `${mode}PluginsCache = promise;`);
-        writer.writeLine('  const pluginEntries = await Promise.all([');
+        writer.writeLine('export const preloadPluginImporters = {');
         for (const { name } of plugins) {
-          // HACK: To avoid situation like importing renderer plugins in main
           writer.writeLine(
-            `    ${kebabToCamel(name)}Plugin().then((plg) => plg['${mode}'] ? ["${name}", plg] : null),`,
+            `  "${name}": ${kebabToCamel(name)}PluginHasPreload ? ${kebabToCamel(name)}Plugin : undefined,`,
           );
         }
-        writer.writeLine('  ]);');
-        writer.writeLine(
-          '  resolve(pluginEntries.filter((entry) => entry && supportsPlatform(entry[1])).reduce((acc, [name, plg]) => { acc[name] = plg; return acc; }, {}));',
-        );
-        writer.writeLine(`  return await ${mode}PluginsCache;`);
         writer.writeLine('};');
         writer.blankLine();
       }

@@ -1,5 +1,5 @@
 import { deepmerge } from 'deepmerge-ts';
-import { allPlugins, preloadPlugins } from 'virtual:plugins';
+import { allPlugins, preloadPluginImporters } from 'virtual:plugins';
 
 import * as config from '@/config';
 import { t } from '@/i18n';
@@ -50,7 +50,10 @@ export const forceUnloadPreloadPlugin = async (id: string) => {
 
 export const forceLoadPreloadPlugin = async (id: string) => {
   try {
-    const plugin = (await preloadPlugins())[id];
+    const importPlugin = preloadPluginImporters[id];
+    if (!importPlugin) return;
+
+    const plugin = await importPlugin();
     if (!plugin) return;
 
     const hasStarted = await startPlugin(id, plugin, {
@@ -82,8 +85,16 @@ export const forceLoadPreloadPlugin = async (id: string) => {
 
 export const loadAllPreloadPlugins = async () => {
   const pluginConfigs = config.plugins.getPlugins();
+  const pluginStubs = await allPlugins();
 
-  for (const [pluginId, pluginDef] of Object.entries(await preloadPlugins())) {
+  for (const [pluginId, importPlugin] of Object.entries(
+    preloadPluginImporters,
+  )) {
+    if (!importPlugin) continue;
+
+    const pluginDef = pluginStubs[pluginId];
+    if (!pluginDef) continue;
+
     const config = deepmerge(
       pluginDef.config ?? { enable: false },
       pluginConfigs[pluginId] ?? {},

@@ -8,7 +8,10 @@ declare module 'virtual:plugins' {
     (() => Promise<Plugin>) | undefined
   >;
   export const mainPluginNames: () => Promise<string[]>;
-  export const preloadPlugins: () => Promise<Record<string, Plugin>>;
+  export const preloadPluginImporters: Record<
+    string,
+    (() => Promise<Plugin>) | undefined
+  >;
   export const rendererPluginImporters: Record<
     string,
     (() => Promise<Plugin>) | undefined

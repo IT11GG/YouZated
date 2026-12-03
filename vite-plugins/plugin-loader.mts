@@ -192,6 +192,17 @@ export default function (
           ],
         });
 
+        src.addVariableStatement({
+          isExported: true,
+          declarationKind: VariableDeclarationKind.Const,
+          declarations: [
+            {
+              name: 'pluginHasPreload',
+              initializer: String(propMap.has('preload')),
+            },
+          ],
+        });
+
         if (pluginStubOnly) defaultExportAssignment?.remove();
 
         return {
