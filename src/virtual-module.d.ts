@@ -22,5 +22,12 @@ declare module 'virtual:plugins' {
 declare module 'virtual:i18n' {
   import type { LanguageResources } from '@/i18n/resources/@types';
 
-  export const languageResources: () => Promise<LanguageResources>;
+  export const availableLanguages: readonly string[];
+  export const languageMetadata: Record<
+    string,
+    { name: string; localName: string }
+  >;
+  export const languageResources: (
+    languages: readonly string[],
+  ) => Promise<LanguageResources>;
 }
