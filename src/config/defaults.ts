@@ -59,7 +59,7 @@ export const defaultConfig: DefaultConfig = {
     hideMenu: false,
     hideMenuWarned: false,
     startAtLogin: false,
-    disableHardwareAcceleration: false,
+    disableHardwareAcceleration: true,
     removeUpgradeButton: false,
     restartOnConfigChanges: false,
     trayClickPlayPause: false,
