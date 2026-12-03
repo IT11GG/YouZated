@@ -4,7 +4,7 @@
 
 YouZated is a performance-focused fork of [Pear Desktop](https://github.com/pear-devs/pear-desktop), the open-source YouTube Music desktop client. It keeps Pear Desktop's features and plugin system while reducing avoidable background work. Performance changes are being measured against the original client.
 
-YouZated defaults to a low-RAM rendering mode. On Windows, a measured YouTube Music session used about 35% less private memory with hardware acceleration disabled; software rendering can use more CPU, and graphics-heavy playback may perform better with acceleration enabled. To switch modes, use **Options > Advanced Options > Disable hardware acceleration** and restart YouZated.
+YouZated defaults to a low-RAM rendering mode. In a sequential Windows comparison during playback of the same track, disabling hardware acceleration used about 37% less private memory and 18% less working set; the samples were taken at different playback positions, so treat them as directional. CPU use was similar in these samples, and graphics-heavy video playback has not been verified. To switch modes, use **Options > Advanced Options > Disable hardware acceleration** and restart YouZated.
 
 Upstream source and license notices are preserved below.
 
