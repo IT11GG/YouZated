@@ -434,6 +434,7 @@ export const injectRm3 = () => {
               pivotNodes.set(availablePool, pivotNode = availablePool.head); // cached the previous newest node (head) as pivotNode
 
             availablePool.insertBeforeNode(pivotNode, entryRecord); // head = newest, tail = oldest
+            operations.delete(entryRecord); // The reuse pool now owns this record; keep it out of the active scan set.
           }
         }
       }
